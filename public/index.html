@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bulk Email Sender</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: #f4f7fb; color: #1e293b; font-size: 15px; }
+    .topbar {
+      background: #fff; border-bottom: 1px solid #e2e8f0;
+      padding: 14px 24px; display: flex; justify-content: space-between; align-items: center;
+    }
+    .brand { font-weight: 700; font-size: 17px; color: #0f172a; }
+    .container { max-width: 1080px; margin: 24px auto; padding: 0 16px; }
+    .status-bar {
+      display: none; margin-bottom: 16px; padding: 12px 16px; border-radius: 10px;
+      background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46; font-weight: 500;
+    }
+    .status-bar.error { background: #fef2f2; border-color: #fecaca; color: #991b1b; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+    @media (max-width: 820px) { .grid { grid-template-columns: 1fr; } }
+    .card {
+      background: #fff; border: 1px solid #e2e8f0; border-radius: 14px;
+      padding: 22px; box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+    }
+    .card h2 { margin: 0 0 4px; font-size: 17px; }
+    .sub { color: #64748b; font-size: 13px; margin-bottom: 18px; }
+    label { display: flex; justify-content: space-between; font-weight: 600; font-size: 14px; margin: 12px 0 6px; }
+    input, textarea {
+      width: 100%; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 8px;
+      font-size: 15px; outline: none; transition: border-color 0.2s;
+    }
+    input:focus, textarea:focus { border-color: #2563eb; }
+    textarea { resize: vertical; }
+    .hint { font-size: 12px; color: #64748b; margin-top: 6px; }
+    .row { display: flex; gap: 10px; align-items: center; margin-top: 14px; }
+    .checkbox-row { display: flex; align-items: center; gap: 8px; margin-top: 14px; font-size: 14px; }
+    .checkbox-row input { width: auto; }
+    .info-box {
+      display: flex; justify-content: space-between; align-items: center;
+      background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px;
+      padding: 12px 14px; margin-top: 14px;
+    }
+    .btn-group { display: flex; gap: 10px; margin-top: 18px; }
+    button {
+      border: none; border-radius: 8px; padding: 12px 18px; font-size: 15px;
+      font-weight: 600; cursor: pointer; transition: opacity 0.2s;
+    }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
+    .btn-primary { background: #2563eb; color: #fff; flex: 1; }
+    .btn-stop { background: #dc2626; color: #fff; display: none; }
+    .btn-reset { background: #f1f5f9; color: #334155; padding: 7px 14px; font-size: 13px; }
+    .log {
+      margin-top: 14px; max-height: 180px; overflow-y: auto;
+      font-size: 13px; line-height: 1.6; color: #334155;
+      background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px;
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="brand">Bulk Email Sender</div>
+    <button class="btn-reset" onclick="resetRecipients()">Clear Recipients</button>
+  </div>
+
+  <div class="container">
+    <div id="statusBar" class="status-bar"></div>
+
+    <div class="grid">
+      <!-- Sender Details -->
+      <div class="card">
+        <h2>Sender Details</h2>
+        <div class="sub">Configure your Gmail SMTP account</div>
+
+        <label>Sender Name</label>
+        <input type="text" id="senderName" placeholder="e.g. Rani" />
+
+        <label>Gmail Address</label>
+        <input type="email" id="gmailId" placeholder="yourname@gmail.com" />
+
+        <label>Gmail App Password</label>
+        <input type="password" id="appPassword" placeholder="16-digit app password" />
+
+        <label>Email Subject</label>
+        <input type="text" id="subject" placeholder="Enter subject line" />
+
+        <label>Message Body</label>
+        <textarea id="message" rows="5" placeholder="Write your message here..."></textarea>
+        <div class="hint">Personalization: <code>{{name}}</code> and <code>{{email}}</code></div>
+
+        <div class="checkbox-row">
+          <input type="checkbox" id="isHtml" />
+          <span>Send message as HTML</span>
+        </div>
+      </div>
+
+      <!-- Recipients -->
+      <div class="card">
+        <h2>Recipients</h2>
+        <div class="sub">Add email addresses (line by line or comma separated)</div>
+
+        <label>
+          <span>Recipient Email Addresses</span>
+          <span id="countLabel" style="font-weight:500;color:#64748b;">0 / 25 valid</span>
+        </label>
+        <textarea id="recipients" rows="8" placeholder="example1@gmail.com&#10;example2@gmail.com"></textarea>
+        <div class="hint">Maximum 25 recipients per batch</div>
+
+        <div class="info-box">
+          <div>
+            <div style="font-weight:600;">Delay between emails (seconds)</div>
+            <div class="hint" style="margin:2px 0 0;">Helps avoid spam limits</div>
+          </div>
+          <input type="number" id="delaySec" value="2" min="0" max="60" style="width:74px;text-align:center;" />
+        </div>
+
+        <div class="btn-group">
+          <button id="sendBtn" class="btn-primary" onclick="startSending()">Send Emails</button>
+          <button id="stopBtn" class="btn-stop" onclick="stopSending()">Stop</button>
+        </div>
+
+        <div id="logBox" class="log"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let stopRequested = false;
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+    function parseEmails() {
+      const raw = document.getElementById("recipients").value;
+      const list = raw
+        .split(/[\n,;]+/)
+        .map(e => e.trim())
+        .filter(e => emailRegex.test(e));
+      return [...new Set(list)].slice(0, 25);
+    }
+
+    document.getElementById("recipients").addEventListener("input", () => {
+      const valid = parseEmails();
+      document.getElementById("countLabel").textContent = `${valid.length} / 25 valid`;
+    });
+
+    function showStatus(text, isError = false) {
+      const bar = document.getElementById("statusBar");
+      bar.style.display = "block";
+      bar.className = "status-bar" + (isError ? " error" : "");
+      bar.textContent = text;
+    }
+
+    function addLog(text) {
+      const box = document.getElementById("logBox");
+      box.style.display = "block";
+      const line = document.createElement("div");
+      line.textContent = text;
+      box.appendChild(line);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function stopSending() {
+      stopRequested = true;
+      addLog("Stopping after current email...");
+    }
+
+    function resetRecipients() {
+      document.getElementById("recipients").value = "";
+      document.getElementById("countLabel").textContent = "0 / 25 valid";
+    }
+
+    async function startSending() {
+      const senderName = document.getElementById("senderName").value.trim();
+      const gmailId = document.getElementById("gmailId").value.trim();
+      const appPassword = document.getElementById("appPassword").value.trim();
+      const subject = document.getElementById("subject").value.trim();
+      const message = document.getElementById("message").value.trim();
+      const isHtml = document.getElementById("isHtml").checked;
+      const delaySec = Number(document.getElementById("delaySec").value) || 0;
+      const emails = parseEmails();
+
+      if (!gmailId || !appPassword || !subject || !message) {
+        showStatus("Please fill Sender Gmail, App Password, Subject, and Message.", true);
+        return;
+      }
+      if (emails.length === 0) {
+        showStatus("Please enter at least 1 valid recipient email.", true);
+        return;
+      }
+
+      stopRequested = false;
+      const sendBtn = document.getElementById("sendBtn");
+      const stopBtn = document.getElementById("stopBtn");
+      const logBox = document.getElementById("logBox");
+      logBox.innerHTML = "";
+      sendBtn.disabled = true;
+      stopBtn.style.display = "inline-block";
+
+      let sent = 0;
+      let failed = 0;
+
+      for (let i = 0; i < emails.length; i++) {
+        if (stopRequested) break;
+        const recipient = emails[i];
+        showStatus(`Sending ${i + 1} of ${emails.length}: ${recipient}...`);
+
+        try {
+          const res = await fetch("/api/send", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              senderName, gmailId, appPassword, subject, message, recipient, isHtml
+            })
+          });
+          const data = await res.json();
+          if (res.ok && data.success) {
+            sent++;
+            addLog(`✅ Sent to ${recipient}`);
+          } else {
+            failed++;
+            addLog(`❌ Failed (${recipient}): ${data.error || "Unknown error"}`);
+          }
+        } catch (err) {
+          failed++;
+          addLog(`❌ Network error (${recipient}): ${err.message}`);
+        }
+
+        if (i < emails.length - 1 && delaySec > 0 && !stopRequested) {
+          await new Promise(r => setTimeout(r, delaySec * 1000));
+        }
+      }
+
+      showStatus(
+        `Done! Successfully sent ${sent} of ${emails.length} emails` +
+        (failed > 0 ? ` (${failed} failed).` : "."),
+        failed > 0 && sent === 0
+      );
+      sendBtn.disabled = false;
+      stopBtn.style.display = "none";
+    }
+  </script>
+</body>
+</html>
