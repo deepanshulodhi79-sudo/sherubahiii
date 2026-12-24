@@ -63,11 +63,7 @@ module.exports = async function handler(req, res) {
       to: cleanRecipient,
       replyTo: (replyTo || cleanGmail).trim(),
       subject: finalSubject,
-      headers: {
-        "X-Mailer": "NodeMailer-SMTP",
-        "Auto-Submitted": "auto-generated",
-      },
-    };
+  };
 
     if (isHtml) {
       mailOptions.html = finalMessage;
